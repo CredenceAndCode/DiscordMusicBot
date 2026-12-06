@@ -46,6 +46,12 @@ docker compose up
 
 Will queue and play (if no songs are currently in queue) the given YouTube URL if one is given. If a query is given the first search result will be used.
 
+When a song starts playing (including queued and playlist songs), the bot posts up to five related videos from YouTube in the text channel where it was requested. Anyone in the bot's current voice channel can select one or more suggestions from the menu to add them to the queue. Added selections disappear from that menu, and songs already queued are not added twice.
+
+Only suggestions with a known duration from 1:00 through 6:00 (inclusive) are shown. Shorter, longer, and unknown-duration videos are skipped while the bot looks for up to five eligible suggestions.
+
+Suggestion menus expire after 2 hours. Selecting suggestions while the bot is idle starts playback automatically; while a song is playing or paused, selections are added to the queue without interrupting it. If playback was stopped, the stopped song is discarded and the pending queue is preserved. You must still be in the bot's connected voice channel. YouTube may return fewer than five videos or no suggestions. Suggestions use the bot's YouTube session, not a Discord user's personalized account, and are not guaranteed to be music-only. The bot needs Send Messages in the request's text channel. Recommendation failures do not interrupt playback.
+
 ## /queueplaylist :url
 
 Will queue and play (if no songs are currently in queue) all songs under the given YouTube playlist URL.

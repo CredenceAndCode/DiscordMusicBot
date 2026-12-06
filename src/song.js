@@ -83,11 +83,12 @@ async function createYtDlpAudioStream(videoUrl) {
 }
 
 module.exports = class Song {
-  constructor({ title, url, requestedBy, duration = null }) {
+  constructor({ title, url, requestedBy, duration = null, textChannelId = null }) {
     this.title = title;
     this.url = url;
     this.requestedBy = requestedBy;
     this.duration = duration; // seconds
+    this.textChannelId = textChannelId;
     this.player = null;
     this.sourceProcess = null;
     this.stopped = false;
@@ -181,6 +182,11 @@ module.exports = class Song {
       this._cleanup();
     });
 
+    player.once(AudioPlayerStatus.Playing, () => {
+      require("./recommendations")
+        .showRecommendations(client, connection, this)
+        .catch((error) => console.warn("Could not show YouTube suggestions:", error.message));
+    });
     connection.subscribe(player);
     player.play(resource);
     console.log(

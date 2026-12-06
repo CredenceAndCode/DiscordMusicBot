@@ -1,13 +1,10 @@
-const { AudioPlayerStatus } = require("@discordjs/voice");
-const { PermissionsBitField } = require("discord.js");
 const queue = require("../queue");
 const { Innertube } = require("youtubei.js");
 const ytdl = require("@distube/ytdl-core");
-const config = require("../config");
 const Song = require("../song");
 const { connectToVoiceChannel } = require("../voiceManager");
+const { startQueuePlayback } = require("../playback");
 
-const guildPlayers = new Map();
 let ytClientPromise = null;
 
 function extractYouTubeVideoId(input) {
@@ -38,34 +35,6 @@ function extractYouTubeVideoId(input) {
   } catch {
     return null;
   }
-}
-
-async function playNextSongFromQueue(guild, connection) {
-  // Remove the song that just finished and advance to the next queued item.
-  queue.skip();
-  const nextSong = queue.getSongs()[0];
-
-  if (!nextSong) {
-    guildPlayers.delete(guild.id);
-    return;
-  }
-
-  guildPlayers.set(guild.id, nextSong);
-  await nextSong.playSongInDiscord(guild.client, connection);
-
-  nextSong.player.once(AudioPlayerStatus.Idle, async () => {
-    if (nextSong.stopped) {
-      return;
-    }
-
-    try {
-      await playNextSongFromQueue(guild, connection);
-    } catch (error) {
-      console.error("Failed to play next queued song:", error);
-      queue.skip();
-      await playNextSongFromQueue(guild, connection);
-    }
-  });
 }
 
 async function getFirstResultFromYoutubeSearch(query) {
@@ -173,7 +142,7 @@ module.exports = {
 
       const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
       console.log(`Fetching video info for ${videoUrl}...`);
-      const alreadyPlaying = queue.length > 0;
+      const alreadyPlaying = queue.length > 0 && !queue.getCurrentSong().stopped;
       let title = searchTitle || `https://youtu.be/${videoId}`;
 
       if (!alreadyPlaying) {
@@ -211,6 +180,7 @@ module.exports = {
           title,
           url: videoUrl,
           requestedBy: interaction.user.tag,
+          textChannelId: interaction.channelId,
         }),
       );
 
@@ -226,30 +196,8 @@ module.exports = {
         voiceChannel,
       );
 
-      const existingSong = guildPlayers.get(interaction.guild.id);
-      if (existingSong) {
-        existingSong.stop();
-      }
-
-      const song = queue.getSongs()[0];
-      guildPlayers.set(interaction.guild.id, song);
-
-      await song.playSongInDiscord(interaction.client, connection);
-      song.player.once(AudioPlayerStatus.Idle, async () => {
-        if (song.stopped) {
-          return;
-        }
-
-        try {
-          await playNextSongFromQueue(interaction.guild, connection);
-        } catch (error) {
-          console.error("Failed to play next queued song:", error);
-          queue.skip();
-          await playNextSongFromQueue(interaction.guild, connection);
-        }
-      });
-
-      await interaction.editReply(`Now playing: ${title}`);
+      const song = await startQueuePlayback(interaction.client, connection);
+      await interaction.editReply(`Now playing: ${song?.title || title}`);
     } catch (error) {
       console.error("Error playing song:", error);
       const errorPayload =

@@ -8,6 +8,7 @@ const {
 const config = require("./config");
 const queue = require("./queue");
 const { getActiveConnection } = require("./voiceManager");
+const { CUSTOM_ID, handleRecommendationSelection } = require("./recommendations");
 
 const commandModules = require("fs")
   .readdirSync("./src/commands")
@@ -82,6 +83,23 @@ client.once("ready", async () => {
 });
 
 client.on("interactionCreate", async (interaction) => {
+  if (interaction.isStringSelectMenu() && interaction.customId === CUSTOM_ID) {
+    try {
+      await handleRecommendationSelection(interaction);
+    } catch (error) {
+      console.error("Error adding YouTube suggestions:", error);
+      const payload = {
+        content: "Could not update the suggestions. Check /showqueue before trying again.",
+        ephemeral: true,
+      };
+      if (interaction.deferred || interaction.replied) {
+        await interaction.followUp(payload);
+      } else {
+        await interaction.reply(payload);
+      }
+    }
+    return;
+  }
   if (!interaction.isChatInputCommand()) return;
 
   const { commandName } = interaction;

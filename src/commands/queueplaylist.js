@@ -1,5 +1,5 @@
 const { Innertube } = require("youtubei.js");
-const { AudioPlayerStatus } = require("@discordjs/voice");
+const { startQueuePlayback } = require("../playback");
 const queue = require("../queue");
 const Song = require("../song");
 
@@ -63,7 +63,7 @@ module.exports = {
         return;
       }
 
-      let needToStartPlayer = queue.getCurrentSong() === null;
+      const needToStartPlayer = !queue.getCurrentSong() || queue.getCurrentSong().stopped;
       let added = 0;
       const requestedBy = getRequestedByName(interaction);
       for (const video of items) {
@@ -80,6 +80,7 @@ module.exports = {
             url: `https://www.youtube.com/watch?v=${videoId}`,
             requestedBy,
             duration,
+            textChannelId: interaction.channelId,
           }),
         );
         added++;
@@ -99,36 +100,7 @@ module.exports = {
           );
         }
 
-        async function playNextSongFromPlaylist() {
-          queue.skip();
-          const nextSong = queue.getSongs()[0];
-          if (!nextSong) {
-            return;
-          }
-
-          await nextSong.playSongInDiscord(client, connection);
-          nextSong.player.once(AudioPlayerStatus.Idle, async () => {
-            if (nextSong.stopped) {
-              return;
-            }
-
-            try {
-              await playNextSongFromPlaylist();
-            } catch (error) {
-              console.error("Failed to play next song from playlist:", error);
-              await playNextSongFromPlaylist();
-            }
-          });
-        }
-
-        const firstSong = queue.getCurrentSong();
-        if (firstSong) {
-          await firstSong.playSongInDiscord(client, connection);
-          firstSong.player.once(AudioPlayerStatus.Idle, async () => {
-            if (firstSong.stopped) return;
-            await playNextSongFromPlaylist();
-          });
-        }
+        await startQueuePlayback(client, connection);
       }
     } catch (error) {
       console.error("Error queuing playlist:", error);

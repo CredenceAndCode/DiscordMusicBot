@@ -1,4 +1,4 @@
-const { AudioPlayerStatus } = require("@discordjs/voice");
+const { startQueuePlayback } = require("../playback");
 const queue = require("../queue");
 const { getActiveConnection } = require("../voiceManager");
 
@@ -26,16 +26,8 @@ module.exports = {
 
     const nextSong = queue.getCurrentSong();
     if (nextSong) {
-      await nextSong.playSongInDiscord(client, connection);
-      nextSong.player.once(AudioPlayerStatus.Idle, async () => {
-        if (nextSong.stopped) return;
-        queue.skip();
-        const after = queue.getCurrentSong();
-        if (after) {
-          await after.playSongInDiscord(client, connection);
-        }
-      });
-      await interaction.reply(`Skipped to: **${nextSong.title}**`);
+      const playing = await startQueuePlayback(client, connection);
+      await interaction.reply(`Skipped to: **${playing?.title || nextSong.title}**`);
     } else {
       await interaction.reply(
         `Skipped: **${currentSong.title}**. Queue is now empty.`,

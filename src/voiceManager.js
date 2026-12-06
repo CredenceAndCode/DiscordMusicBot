@@ -47,7 +47,6 @@ async function cleanupStaleVoiceSession(guild) {
 
 async function connectToVoiceChannel(guild, voiceChannel) {
   const guildId = guild.id;
-  await cleanupStaleVoiceSession(guild);
 
   const createConnection = async () => {
     const liveGuild = await guild.client.guilds.fetch(guildId, { force: true });
@@ -72,9 +71,7 @@ async function connectToVoiceChannel(guild, voiceChannel) {
 
   let connection = getVoiceConnection(guildId);
   if (!connection || connection.joinConfig.channelId !== voiceChannel.id) {
-    if (connection) {
-      connection.destroy();
-    }
+    await cleanupStaleVoiceSession(guild);
     connection = await createConnection();
   }
 
